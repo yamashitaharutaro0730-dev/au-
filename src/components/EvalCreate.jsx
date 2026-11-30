@@ -6,7 +6,7 @@ import { getSavedResult, resultFromFrames, kpiMembers } from '../nippou/lib/kpiL
 import { RANK_STYLE, RANKS5, normName } from '../evalSheets.js';
 import { AutoTA, savePerson, TOTAL_LABELS, weekBlocks, weekKey, rangeLabel, WeekSelect } from './EvalEditors.jsx';
 import { showToast } from '../utils.js';
-import { autoTotals, totalsFromSkills, DeltaTag, NextText, ScoreGuide } from '../evalScore.jsx';
+import { autoTotals, totalsFromSkills, DeltaTag, NextText, ScoreGuide, groupedMap } from '../evalScore.jsx';
 
 // ===== 評価作成（管理者だけ）：1人を選んで、今のステータスを見ながら次の評価をつける =====
 // 下書き：eval_drafts/{名前のキー} = { next: { 't:キャッチャー': '良', s0: '優', ... }, cmt: { s0: '...' }, work: { date, store, text }, at, by }
@@ -227,13 +227,13 @@ export default function EvalCreate({ list, user, standard }) {
               </div>
             ); })}
             <ScoreGuide />
-            <div className="ec-small sm" style={{ marginTop: 6 }}>項目（秀5・優4・良3・可2・不可1）の合計＋現場評価（キャッチ×3・クローズ×6・ディレクター×3）。点数はメンバーの画面にも出ます。</div>
+            <div className="ec-small sm" style={{ marginTop: 6 }}>項目の合計＋現場評価（×3）。クローズ力はスキル（最大3.5点）とスタンス（最大10点）で点数が違います。点数はメンバーの画面にも出ます。</div>
           </div>
           {sections.map((sec) => (
             <div className="ec-card" key={sec}>
               <h3>{sec}<i /><button className="ec-mini" onClick={() => { setNext((n) => { const o = { ...n }; skills.forEach((s, i) => { if ((s.section || 'その他') === sec && s.rank) o[`s${i}`] = s.rank; }); return o; }); setDirty(true); }}>この区分をすべて前回と同じに</button></h3>
               <div className="ec-srow head"><span>項目・観点</span><span>前回</span><span>今回</span><span>コメント</span></div>
-              {skills.map((s, i) => ((s.section || 'その他') !== sec ? null : (
+              {groupedMap(skills, (s, i) => ((s.section || 'その他') !== sec ? null : (
                 <div className={`ec-srow ${next[`s${i}`] && s.rank && next[`s${i}`] !== s.rank ? ({ 秀: 5, 優: 4, 良: 3, 可: 2, 不可: 1 }[next[`s${i}`]] > ({ 秀: 5, 優: 4, 良: 3, 可: 2, 不可: 1 }[s.rank] || 0) ? 'dt-up' : 'dt-down') : ''}`} key={i}>
                   <div><b>{s.item}</b>{s.addedAt && !s.prev && <span className="ei-tag" style={{ marginLeft: 6 }}>追加</span>}{s.view && <div className="ec-small sm">{s.view}</div>}</div>
                   <div><RankChip v={s.rank} /></div>

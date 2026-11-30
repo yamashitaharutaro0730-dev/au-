@@ -1575,3 +1575,7 @@ html,body{overflow-x:hidden;overflow-x:clip;}
 
 .ei-few{color:var(--sub);font-size:.7rem;margin-left:4px;}
 .ei-del{color:#b91c1c;}
+.ei-form.four{grid-template-columns:170px 150px minmax(0,1fr) auto;}
+.ei-grp,.ev-grp{padding:6px 12px 2px;font-size:.72rem;font-weight:900;color:var(--sub);border-top:1px solid #fbe6d8;}
+.ev-grp{border-top:none;padding:8px 0 2px;}
+@media(max-width:760px){.ei-form.four{grid-template-columns:minmax(0,1fr);}}

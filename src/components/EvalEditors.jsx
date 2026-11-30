@@ -14,7 +14,7 @@ export function AutoTA({ value, onChange, rows = 1, style, ...rest }) {
 import { dbSet, dbPush, dbRemove, dbUpdateMany } from '../useFirebase.js';
 import { showToast } from '../utils.js';
 import { RANKS5 } from '../evalSheets.js';
-import { autoTotals, totalsFromSkills, DeltaTag, deltaRowClass } from '../evalScore.jsx';
+import { autoTotals, totalsFromSkills, DeltaTag, deltaRowClass, groupedMap } from '../evalScore.jsx';
 import { pushNotice } from '../notices.jsx';
 
 // ===== 評価一覧の編集（au navi を正にする）=====
@@ -181,7 +181,7 @@ export function PersonEditor({ person, userName, onDone }) {
           <div key={sec}>
             <div className="ev-sec">{sec}</div>
             <div className="ev-srow head"><span>評価項目</span><span>ランク</span><span>前回</span></div>
-            {d.skills.map((s, i) => ((s.section || 'その他') === sec ? (
+            {groupedMap(d.skills, (s, i) => ((s.section || 'その他') === sec ? (
               <div key={i} className="ev-edit-skill">
                 <div className="ev-srow"><span>{s.item}</span><span><RankSel label={`${s.item}のランク`} value={s.rank} onChange={(v) => setSkill(i, 'rank', v)} /></span><span><RankSel label={`${s.item}の前回ランク`} value={s.prev} onChange={(v) => setSkill(i, 'prev', v)} /></span></div>
                 <AutoTA className="ev-inp ev-ta" rows={1} value={s.comment || ''} placeholder="強み・課題コメント" onChange={(e) => setSkill(i, 'comment', e.target.value)} />
@@ -499,7 +499,7 @@ export function SectionEdit({ person, section, userName, onDone }) {
         </div>
       )}
       <div className="ev-srow head"><span>評価項目</span><span>ランク</span><span>前回</span></div>
-      {skills.map((s, i) => ((s.section || 'その他') === section ? (
+      {groupedMap(skills, (s, i) => ((s.section || 'その他') === section ? (
         <div key={i} className="ev-edit-skill">
           <div className="ev-srow"><span>{s.item}</span><span><RankSel label={`${s.item}のランク`} value={s.rank} onChange={(v) => set(i, 'rank', v)} /></span><span><RankSel label={`${s.item}の前回ランク`} value={s.prev} onChange={(v) => set(i, 'prev', v)} /></span></div>
           <AutoTA className="ev-inp ev-ta" rows={1} value={s.comment || ''} placeholder="強み・課題コメント" onChange={(e) => set(i, 'comment', e.target.value)} />

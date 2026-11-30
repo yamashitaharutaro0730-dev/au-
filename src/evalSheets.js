@@ -155,6 +155,7 @@ export function parsePerson(sheet) {
     const prevCol = (g[hc.r] || []).findIndex((x) => has(t(x), '前回'));
     const comCol = (g[hc.r] || []).findIndex((x) => has(t(x), 'コメント'));
     let section = '';
+    let group = '';
     let blank = 0;
     // 右側に別の表（目標設定など）が並んでいるので、左側の列だけを見る
     const leftEnd = Math.max(cols['評価項目'], cols['観点'], cols['ランク'], prevCol, comCol) + 1;
@@ -162,13 +163,17 @@ export function parsePerson(sheet) {
       const row = g[r] || [];
       const left = row.slice(0, leftEnd).map(t).filter(Boolean);
       const item = clean(row[cols['評価項目']]);
-      if (item.startsWith('■')) { section = item.replace(/^■\s*/, ''); blank = 0; continue; }
-      if (!item && left.length === 1) { section = left[0]; blank = 0; continue; }
+      // 「クローズ力　商談スキル10項目（計35点）…」のような説明つきの見出しは、最初の言葉だけをまとまりの名前にする
+      const secName = (x) => String(x).replace(/^■\s*/, '').split(/[\s　]/)[0];
+      if (item.startsWith('■')) { section = secName(item); group = ''; blank = 0; continue; }
+      // 「▼ スキル」「▼ スタンス」：クローズ力の中の分け方
+      if (item.startsWith('▼')) { group = item.replace(/^▼\s*/, ''); blank = 0; continue; }
+      if (!item && left.length === 1) { section = secName(left[0]); group = ''; blank = 0; continue; }
       if (!item) { if (!left.length) blank++; continue; }
       blank = 0;
       const view = clean(row[cols['観点']]), rk = t(row[cols['ランク']]), pv = prevCol >= 0 ? t(row[prevCol]) : '', cm = comCol >= 0 ? clean(row[comCol]) : '';
-      if (!view && !rk && !pv && !cm) { section = item; continue; }
-      skills.push({ section, item, view: clean(row[cols['観点']]), rank: t(row[cols['ランク']]), prev: prevCol >= 0 ? t(row[prevCol]) : '', comment: comCol >= 0 ? clean(row[comCol]) : '' });
+      if (!view && !rk && !pv && !cm) { section = secName(item); group = ''; continue; }
+      skills.push({ section, ...(group ? { group } : {}), item, view: clean(row[cols['観点']]), rank: t(row[cols['ランク']]), prev: prevCol >= 0 ? t(row[prevCol]) : '', comment: comCol >= 0 ? clean(row[comCol]) : '' });
     }
   }
   // 具体評価（直近／前回／前々回）

@@ -9,7 +9,7 @@ import { AutoTA, PersonEditor, KpiEditor, StandardEditor, normPerson, newPerson,
 import { dbPush, dbUpdateMany } from '../useFirebase.js';
 import EvalCreate from './EvalCreate.jsx';
 import EvalItems from './EvalItems.jsx';
-import { autoTotals, DeltaTag, deltaRowClass, PointText, NextText, ScoreGuide } from '../evalScore.jsx';
+import { autoTotals, DeltaTag, deltaRowClass, PointText, NextText, ScoreGuide, groupedMap } from '../evalScore.jsx';
 const SEC_LABEL = { キャッチ力: 'キャッチャー', クローズ力: 'クローズ', ディレクション力: 'ディレクター' };
 
 // ===== 評価一覧（Googleスプレッドシートを読み取って表示）=====
@@ -441,7 +441,7 @@ export default function EvalPage({ isAdmin, onBack, user, embedded }) {
                               {so && secEdit !== k && (<>
                                 {isAdmin && appMode && p.person && <div className="ev-secedit-bar"><button className="ev-btn p" onClick={() => setSecEdit(k)}>このまとまりを編集</button></div>}
                                 <div className="ev-srow dt head"><span>評価項目</span><span>前回</span><span>今回</span><span>比較</span></div>
-                                {sec.items.map((x) => (
+                                {groupedMap(sec.items, (x) => (
                                   <div key={x.item} className={deltaRowClass(x.rank, x.prev)}>
                                     <div className="ev-srow dt"><span>{x.item}</span><span><Rank v={x.prev} /></span><span className="ev-rk-pt"><Rank v={x.rank} /><PointText s={x} /></span><span><DeltaTag now={x.rank} prev={x.prev} /></span></div>
                                     {x.comment && <div className="ev-skill-c" style={{ padding: '0 4px 8px' }}>{x.comment}</div>}
