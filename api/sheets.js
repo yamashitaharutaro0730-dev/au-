@@ -50,6 +50,16 @@ export default async function handler(req, res) {
     const vals = await valR.json();
     if (!valR.ok) return res.status(valR.status).json({ error: (vals.error && vals.error.message) || '読み取りに失敗しました' });
     const sheets = tabs.map((t, i) => ({ title: t.title, values: ((vals.valueRanges || [])[i] || {}).values || [] }));
+    // render=formula&sheet=名前の一部 のときは、そのタブの計算式だけを [行, 列, 式] で返す
+    const only = String((req.query && req.query.sheet) || '');
+    if (render === 'FORMULA' && only) {
+      const out = {};
+      sheets.filter((x) => x.title.includes(only)).forEach((x) => {
+        out[x.title] = [];
+        x.values.forEach((row, r) => (row || []).forEach((v, c) => { if (String(v).startsWith('=')) out[x.title].push([r, c, String(v)]); }));
+      });
+      return res.status(200).json({ formulas: out });
+    }
     // 少しの間だけキャッシュ（開き直しが続いても読み取り回数が増えすぎないように）
     res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=60');
     return res.status(200).json({ title: meta.properties && meta.properties.title, sheets, at: Date.now() });
