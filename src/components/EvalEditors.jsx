@@ -132,6 +132,8 @@ function TableEdit({ title, table, onChange }) {
 }
 
 // 1人分の編集
+// 基本情報の「現役職」で選べるもの
+const ROLES = ['ディレクター', '準ディレクター', 'クローザー', '準クローザー', 'キャッチャー'];
 export function PersonEditor({ person, userName, onDone }) {
   const [d, setD] = useState(() => clone(normPerson(person)));
   const [saving, setSaving] = useState(false);
@@ -157,9 +159,14 @@ export function PersonEditor({ person, userName, onDone }) {
       <div className="ev-edit-block">
         <div className="ev-h" style={{ marginTop: 0 }}>基本情報</div>
         <div className="ev-edit-grid">
-          {[['kana', 'フリガナ'], ['role', '現役割'], ['start', '稼働開始日']].map(([k, l]) => (
-            <label key={k}><small>{l}</small><input className="ev-inp" value={d.info[k] || ''} onChange={(e) => up({ info: { ...d.info, [k]: e.target.value } })} /></label>
-          ))}
+          <label><small>現役職</small>
+            <select className="ev-inp" value={d.info.role || ''} onChange={(e) => up({ info: { ...d.info, role: e.target.value } })}>
+              <option value="">選んでください</option>
+              {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+              {d.info.role && !ROLES.includes(d.info.role) && <option value={d.info.role}>{d.info.role}（今の値）</option>}
+            </select>
+          </label>
+          <label><small>稼働開始日</small><input className="ev-inp" value={d.info.start || ''} onChange={(e) => up({ info: { ...d.info, start: e.target.value } })} /></label>
         </div>
       </div>
       <div className="ev-edit-block">
