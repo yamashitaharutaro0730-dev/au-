@@ -32,6 +32,8 @@ async function accessToken() {
 export default async function handler(req, res) {
   try {
     const id = String((req.query && req.query.id) || '').trim();
+    // render=formula のときは、計算式のまま返す（区切りの点数などを確かめる用）
+    const render = (req.query && req.query.render) === 'formula' ? 'FORMULA' : 'FORMATTED_VALUE';
     if (!/^[A-Za-z0-9_-]{20,}$/.test(id)) return res.status(400).json({ error: 'スプレッドシートのIDが正しくありません' });
     const token = await accessToken();
     const H = { Authorization: `Bearer ${token}` };
@@ -44,7 +46,7 @@ export default async function handler(req, res) {
     }
     const tabs = (meta.sheets || []).map((s) => s.properties).filter((p) => !p.hidden).sort((a, b) => a.index - b.index);
     const ranges = tabs.map((t) => `ranges=${encodeURIComponent(`'${t.title.replace(/'/g, "''")}'`)}`).join('&');
-    const valR = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?${ranges}&valueRenderOption=FORMATTED_VALUE&majorDimension=ROWS`, { headers: H });
+    const valR = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?${ranges}&valueRenderOption=${render}&majorDimension=ROWS`, { headers: H });
     const vals = await valR.json();
     if (!valR.ok) return res.status(valR.status).json({ error: (vals.error && vals.error.message) || '読み取りに失敗しました' });
     const sheets = tabs.map((t, i) => ({ title: t.title, values: ((vals.valueRanges || [])[i] || {}).values || [] }));
