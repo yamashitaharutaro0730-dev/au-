@@ -235,7 +235,7 @@ export default function EvalCreate({ list, user, standard }) {
               <div className="ec-srow head"><span>項目・観点</span><span>前回</span><span>今回</span><span>コメント</span></div>
               {skills.map((s, i) => ((s.section || 'その他') !== sec ? null : (
                 <div className={`ec-srow ${next[`s${i}`] && s.rank && next[`s${i}`] !== s.rank ? ({ 秀: 5, 優: 4, 良: 3, 可: 2, 不可: 1 }[next[`s${i}`]] > ({ 秀: 5, 優: 4, 良: 3, 可: 2, 不可: 1 }[s.rank] || 0) ? 'dt-up' : 'dt-down') : ''}`} key={i}>
-                  <div><b>{s.item}</b>{s.view && <div className="ec-small sm">{s.view}</div>}</div>
+                  <div><b>{s.item}</b>{s.addedAt && !s.prev && <span className="ei-tag" style={{ marginLeft: 6 }}>追加</span>}{s.view && <div className="ec-small sm">{s.view}</div>}</div>
                   <div><RankChip v={s.rank} /></div>
                   <div className="ec-pickcol"><RankPicker value={next[`s${i}`]} prev={s.rank} label={`${s.item}の今回の評価`} onPick={(v) => pick(`s${i}`, v)} />{next[`s${i}`] && <DeltaTag now={next[`s${i}`]} prev={s.rank} />}</div>
                   <div className="ec-cmt">

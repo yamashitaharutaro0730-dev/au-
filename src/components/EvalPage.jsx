@@ -8,6 +8,7 @@ import { parseBook, RANK_STYLE, RANKS5, normName } from '../evalSheets.js';
 import { AutoTA, PersonEditor, KpiEditor, StandardEditor, normPerson, newPerson, downloadCsv, TOTAL_LABELS, WorkList, SelfTable, SectionEdit } from './EvalEditors.jsx';
 import { dbPush, dbUpdateMany } from '../useFirebase.js';
 import EvalCreate from './EvalCreate.jsx';
+import EvalItems from './EvalItems.jsx';
 import { autoTotals, DeltaTag, deltaRowClass, PointText, NextText, ScoreGuide } from '../evalScore.jsx';
 const SEC_LABEL = { キャッチ力: 'キャッチャー', クローズ力: 'クローズ', ディレクション力: 'ディレクター' };
 
@@ -249,8 +250,11 @@ export default function EvalPage({ isAdmin, onBack, user, embedded }) {
       list.forEach((m) => {
         const base = m.person ? normPerson(m.person) : normPerson({ key: m.key, info: { name: m.name, role: m.role } });
         const totals = TOTAL_LABELS.map((l, i) => ({ label: l, rank: m.tot3[i] || '' }));
-        const skills = base.skills.length ? base.skills : m.secs.flatMap((sec) => sec.items.map((x) => ({ section: sec.name, item: x.item, view: '', rank: x.rank || '', prev: x.prev || '', comment: '' })));
+        const sheetSkills = base.skills.length ? base.skills : m.secs.flatMap((sec) => sec.items.map((x) => ({ section: sec.name, item: x.item, view: '', rank: x.rank || '', prev: x.prev || '', comment: '' })));
         const old = cur[m.key] ? normPerson({ ...cur[m.key], key: m.key }) : null;
+        // 「項目編集」タブで追加した項目は、スプレッドシートに無くても残す
+        const kept = ((old && old.skills) || []).filter((x) => x && x.addedAt && !sheetSkills.some((y) => y.section === x.section && y.item === x.item));
+        const skills = [...sheetSkills, ...kept];
         const data = JSON.parse(JSON.stringify({
           key: m.key, info: { ...((old && old.info) || {}), ...base.info, name: m.name, role: base.info.role || m.role || (old && old.info.role) || '' },
           totals, skills, reviews: base.reviews, logs: base.logs, goalsSheet: base.goalsSheet,
@@ -293,6 +297,7 @@ export default function EvalPage({ isAdmin, onBack, user, embedded }) {
     book && book.kpi && ['kpi', '月次KPI'],
     book && book.standard && ['standard', '評価基準'],
     isAdmin && appMode && book && book.persons.length > 0 && ['create', '評価作成'],
+    isAdmin && appMode && book && book.persons.length > 0 && ['items', '項目編集'],
     ...((book && book.tables) || []).map((tb, i) => [`t${i}`, tb.title]),
   ].filter(Boolean);
   const curTab = tabs.find((x) => x[0] === tab) ? tab : (tabs[0] && tabs[0][0]);
@@ -368,6 +373,9 @@ export default function EvalPage({ isAdmin, onBack, user, embedded }) {
 
           {/* ---- 評価作成（管理者だけ）：1人を選んで、今のステータスを見ながら次の評価をつける ---- */}
           {curTab === 'create' && isAdmin && <EvalCreate list={people.filter(visible)} user={user} standard={book.standard} />}
+
+          {/* ---- 項目編集（管理者だけ）：スキル評価の項目を、全員分まとめて追加・名前の変更・削除 ---- */}
+          {curTab === 'items' && isAdmin && <EvalItems persons={book.persons} user={user} />}
 
           {/* ---- 評価サマリ：キャッチ・クローズ・ディレクションの総合評価だけ ---- */}
           {curTab === 'summary' && (

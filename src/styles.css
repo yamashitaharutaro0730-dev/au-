@@ -1556,3 +1556,22 @@ html,body{overflow-x:hidden;overflow-x:clip;}
 .dcv-fit{flex-shrink:0;border-radius:14px;}
 .cx-torb{display:inline-flex;margin-top:6px;}
 .cx-row>div .cx-torb{display:flex;width:max-content;}
+
+/* ===== 項目編集タブ（EvalItems.jsx）===== */
+.ei-form{display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:10px;align-items:end;}
+.ei-form label small{display:block;font-size:.72rem;font-weight:800;color:var(--sub);margin-bottom:3px;}
+.ei-form .ev-inp{width:100%;min-height:44px;}
+.ei-add{min-height:44px;}
+.ei-err{color:#b91c1c;font-size:.75rem;margin-top:6px;}
+.ei-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+.ei-sec{border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.ei-sec-h{background:var(--pl);padding:8px 12px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:800;font-size:.85rem;}
+.ei-sec-h small{color:var(--sub);font-weight:700;font-size:.72rem;white-space:nowrap;}
+.ei-it{display:flex;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid #fbe6d8;font-size:.85rem;}
+.ei-it>span:first-child{flex:1;}
+.ei-it .ev-inp{min-height:36px;}
+.ei-tag{display:inline-block;background:#0e7a52;color:#fff;border-radius:6px;font-size:.66rem;font-weight:800;padding:1px 6px;white-space:nowrap;vertical-align:middle;}
+@media(max-width:760px){.ei-form{grid-template-columns:minmax(0,1fr);}.ei-cols{grid-template-columns:minmax(0,1fr);}}
+
+.ei-few{color:var(--sub);font-size:.7rem;margin-left:4px;}
+.ei-del{color:#b91c1c;}
