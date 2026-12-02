@@ -214,7 +214,8 @@ function AdminKpiTab() {
   const [wizardStep, setWizardStep] = useState(0); // モバイルウィザード用
 
   const userList = useMemo(() =>
-    Object.values(fpUsers).filter(u => u.name).map(u => ({ name: u.name, grade: u.grade || 'B' }))
+    // 役職が「他事業部」の人はKPIのメンバー選択に出さない
+    Object.values(fpUsers).filter(u => u.name && u.position !== '他事業部').map(u => ({ name: u.name, grade: u.grade || 'B' }))
   , [fpUsers]);
 
   function initNewForm() {
@@ -637,7 +638,8 @@ function AdminKpiTab() {
                                 updateMember(dt, mi, { member: name, role: newRole });
                               }}>
                               <option value="">メンバーを選択</option>
-                              {userList.map(u => <option key={u.name} value={u.name}>{u.name}</option>)}
+                              {m.member && m.member !== '他社' && !userList.some(u => u.name === m.member) && <option value={m.member}>{m.member}</option>}
+                        {userList.map(u => <option key={u.name} value={u.name}>{u.name}</option>)}
                               <option value="他社">他社</option>
                             </select>
                           )}
@@ -893,6 +895,7 @@ function MobileKpiWizard({ editing, setEditing, wizardStep, setWizardStep, userL
                           updateMember(curDate, mi, { member: name, role: name && name !== '他社' ? getRoleOpts(name)[0] : 'クローザー' });
                         }}>
                         <option value="">メンバーを選択</option>
+                        {m.member && m.member !== '他社' && !userList.some(u => u.name === m.member) && <option value={m.member}>{m.member}</option>}
                         {userList.map(u => <option key={u.name} value={u.name}>{u.name}</option>)}
                         <option value="他社">他社</option>
                       </select>
