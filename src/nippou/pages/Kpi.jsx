@@ -81,6 +81,10 @@ export default function Kpi() {
   const registeredNames = useMemo(() =>
     new Set(Object.values(fpUsers).map(u => u.name).filter(Boolean)), [fpUsers]);
 
+  // KPI登録のメンバー選択に出す人（役職が「他事業部」の人は出さない）
+  const pickNames = useMemo(() =>
+    [...new Set(Object.values(fpUsers).filter(u => u && u.name && u.position !== '他事業部').map(u => u.name))].sort(), [fpUsers]);
+
   const autoSaved = useRef(new Set());
   useEffect(() => {
     if (!frames.length || !Object.keys(kpiData).length) return;
@@ -476,7 +480,8 @@ export default function Kpi() {
                           else{updateMember(dt,mi,{member:e.target.value,_custom:false});}
                         }}>
                           <option value="">メンバーを選択</option>
-                          {[...registeredNames].sort().map(n=><option key={n} value={n}>{n}</option>)}
+                          {m.member && !pickNames.includes(m.member) && <option value={m.member}>{m.member}</option>}
+                          {pickNames.map(n=><option key={n} value={n}>{n}</option>)}
                           <option value="__new__">＋ 新規入力...</option>
                         </select>
                       )}

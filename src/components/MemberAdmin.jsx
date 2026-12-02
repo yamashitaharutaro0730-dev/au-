@@ -15,7 +15,9 @@ import { pendingDevices, fmtDt } from '../loginDevice.js';
 //   日報側：fp_users（ログインの名簿。権限・役職・等級・ログインできる端末）
 //   用語集側：user_profiles（テスト結果の記録用。役職・クローザーランク）
 // 既存の重複は、この画面を初めて開いたときに「最新のもの」に自動で統合する（1回だけ）
-const POSITIONS = ['責任者', 'MQ', 'SAM', 'IN', 'NV'];
+// 他事業部：等級なし・閲覧のみに自動で設定。KPI登録のメンバー選択にも出さない
+const OTHER_DIV = '他事業部';
+const POSITIONS = ['責任者', 'MQ', 'SAM', 'IN', 'NV', OTHER_DIV];
 const GRADES = ['S', 'A', 'B', 'C', 'R'];
 const PERM = { edit: '編集・登録可', readonly: '閲覧のみ', disabled: 'ログイン不可', pending: '申請中' };
 const PERM_CLS = { edit: 'ok', readonly: 'ro', disabled: 'ng', pending: 'pend' };
@@ -35,7 +37,9 @@ function planMerge(fpUsers, profiles) {
     const approved = [keep, ...olds].find((u) => u.permission && u.permission !== 'pending');
     const pick = (k) => keep[k] || (olds.find((u) => u[k]) || {})[k];
     if (keep.permission === 'pending' && approved) npUp[`fp_users/${keepId}/permission`] = approved.permission;
-    ['position', 'grade', 'email'].forEach((k) => { if (!keep[k] && pick(k)) npUp[`fp_users/${keepId}/${k}`] = pick(k); });
+    if ((keep.position || pick('position')) === OTHER_DIV && (npUp[`fp_users/${keepId}/permission`] || keep.permission) === 'edit') npUp[`fp_users/${keepId}/permission`] = 'readonly';
+    const isOther = (keep.position || pick('position')) === OTHER_DIV;
+    ['position', 'grade', 'email'].forEach((k) => { if (k === 'grade' && isOther) return; if (!keep[k] && pick(k)) npUp[`fp_users/${keepId}/${k}`] = pick(k); });
     // ログインできる端末も引き継ぐ（同じ端末があれば、残す方を優先）
     g.slice(1).forEach(([, u]) => Object.entries(u.devices || {}).forEach(([did, d]) => { if (!(keep.devices || {})[did]) npUp[`fp_users/${keepId}/devices/${did}`] = d; }));
     // パスワードは「元のID:パスワード」で作っているので、引き継ぐときは元のID（pwSalt）も一緒に
@@ -101,8 +105,8 @@ export default function MemberAdmin({ profiles, results, terms }) {
   const pairs = members.filter((m) => m.dup);
   const shown = members.filter((m) => (!q || normName(m.name).includes(normName(q))) && (!filter || m.perm === filter)
     && (!posF || (m.u?.position || '') === posF) && (!gradeF || (m.u?.grade || '') === gradeF));
-  // 役職ごとに並べる：申請中（はじめての利用申請・新しい端末）→ 管理者（責任者）→ MQ → SAM → IN → NV → 未設定。同じ役職の中は等級→名前の順
-  const GROUPS = [['__pending', '申請中'], ['責任者', '管理者'], ['MQ', 'MQ'], ['SAM', 'SAM'], ['IN', 'IN'], ['NV', 'NV'], ['', '役職未設定']];
+  // 役職ごとに並べる：申請中（はじめての利用申請・新しい端末）→ 管理者（責任者）→ MQ → SAM → IN → NV → 他事業部 → 未設定。同じ役職の中は等級→名前の順
+  const GROUPS = [['__pending', '申請中'], ['責任者', '管理者'], ['MQ', 'MQ'], ['SAM', 'SAM'], ['IN', 'IN'], ['NV', 'NV'], [OTHER_DIV, '他事業部'], ['', '役職未設定']];
   const groupOf = (m) => (m.perm === 'pending' || m.pendDevs.length ? '__pending' : POSITIONS.includes(m.u?.position) ? m.u.position : '');
   const gOrder = (g) => { const i = GRADES.indexOf(g); return i < 0 ? 99 : i; };
   const grouped = GROUPS.map(([k, label]) => ({ k, label, list: shown.filter((m) => groupOf(m) === k)
@@ -122,9 +126,15 @@ export default function MemberAdmin({ profiles, results, terms }) {
   const removeDevice = (did, d, msg) => { if (window.confirm(msg)) saveFp({ [`devices/${did}`]: null }); };
   // はじめての利用申請を承認：本人を名簿に登録して、申請してきた端末も一緒に承認
   const approveMember = () => {
-    const patch = { permission: 'edit', approvedAt: Date.now() };
+    const patch = { permission: cur?.u?.position === OTHER_DIV ? 'readonly' : 'edit', approvedAt: Date.now() };
     Object.entries(cur?.u?.devices || {}).forEach(([did, d]) => { if (d && d.status === 'pending') { patch[`devices/${did}/status`] = 'approved'; patch[`devices/${did}/approvedAt`] = Date.now(); } });
     return saveFp(patch);
+  };
+  // 役職の変更。他事業部にしたら、等級を外して閲覧のみにする（申請中・ログイン不可はそのまま）
+  const changePosition = (pos) => {
+    const patch = { position: pos };
+    if (pos === OTHER_DIV) { patch.grade = null; if (cur.perm === 'edit') patch.permission = 'readonly'; }
+    saveFp(patch); saveProf({ pos });
   };
   const saveProf = async (patch) => {
     if (!cur) return;
@@ -159,7 +169,8 @@ export default function MemberAdmin({ profiles, results, terms }) {
     const nm = newU.name.trim();
     if (!nm) return showToast('名前を入力してください');
     if (members.some((m) => m.key === normName(nm))) return showToast('同じ名前のメンバーがすでにいます');
-    await set(push(ref(npDb, 'fp_users')), { name: nm, position: newU.position, grade: newU.grade, permission: 'edit', createdAt: Date.now() });
+    const other = newU.position === OTHER_DIV;
+    await set(push(ref(npDb, 'fp_users')), { name: nm, position: newU.position, ...(other ? {} : { grade: newU.grade }), permission: other ? 'readonly' : 'edit', createdAt: Date.now() });
     setNewU({ name: '', position: 'NV', grade: 'R' }); setAdding(false);
     showToast('名簿に追加しました（本人が共通パスワードで入ると、端末の承認依頼が届きます）');
   };
@@ -189,8 +200,10 @@ export default function MemberAdmin({ profiles, results, terms }) {
               <div className="mb-note">このメンバーは日報の名簿（ログインの名簿）に登録されていません。テストの記録だけが残っています。</div>
             ) : (<>
               <div className="mb-fields">
-                <label>役職<select className="mb-inp" value={cur.u?.position || ''} onChange={(e) => { saveFp({ position: e.target.value }); saveProf({ pos: e.target.value }); }}><option value="">－</option>{POSITIONS.map((p) => <option key={p}>{p}</option>)}</select></label>
-                <label>等級<select className="mb-inp" value={cur.u?.grade || ''} onChange={(e) => saveFp({ grade: e.target.value })}><option value="">－</option>{GRADES.map((g) => <option key={g}>{g}</option>)}</select></label>
+                <label>役職<select className="mb-inp" value={cur.u?.position || ''} onChange={(e) => changePosition(e.target.value)}><option value="">－</option>{POSITIONS.map((p) => <option key={p}>{p}</option>)}</select></label>
+                <label>等級{cur.u?.position === OTHER_DIV
+                  ? <select className="mb-inp" value="" disabled><option value="">なし（他事業部）</option></select>
+                  : <select className="mb-inp" value={cur.u?.grade || ''} onChange={(e) => saveFp({ grade: e.target.value })}><option value="">－</option>{GRADES.map((g) => <option key={g}>{g}</option>)}</select>}</label>
                 <label>クローザーランク<select className="mb-inp" value={cur.p?.closerRank || ''} onChange={(e) => saveProf({ closerRank: e.target.value })}><option value="">－</option>{RANKS.map((r) => <option key={r}>{r}</option>)}</select></label>
               </div>
               <OreIdField key={cur.uid} value={cur.u?.oretabId || ''} others={Object.entries(fpUsers || {}).filter(([id, u]) => id !== cur.uid && u && u.oretabId).map(([, u]) => u)} onSave={(v) => saveFp({ oretabId: v || null })} />
@@ -201,7 +214,7 @@ export default function MemberAdmin({ profiles, results, terms }) {
                 </div>
               ) : (
                 <div className="mb-btns">
-                  <button className={`mb-btn ${cur.perm === 'edit' ? 'on' : ''}`} onClick={() => saveFp({ permission: 'edit' })}>編集可</button>
+                  <button className={`mb-btn ${cur.perm === 'edit' ? 'on' : ''}`} onClick={() => saveFp({ permission: 'edit' })} disabled={cur.u?.position === OTHER_DIV} title={cur.u?.position === OTHER_DIV ? '他事業部は閲覧のみです' : undefined}>編集可</button>
                   <button className={`mb-btn ${cur.perm === 'readonly' ? 'on' : ''}`} onClick={() => saveFp({ permission: 'readonly' })}>閲覧のみ</button>
                   <button className={`mb-btn ng ${cur.perm === 'disabled' ? 'on' : ''}`} onClick={() => saveFp({ permission: 'disabled' })}>ログイン不可</button>
                 </div>
@@ -255,7 +268,9 @@ export default function MemberAdmin({ profiles, results, terms }) {
               <input className="mb-inp" value={newU.name} onChange={(e) => setNewU({ ...newU, name: e.target.value })} placeholder="名前" aria-label="名前" />
               <div style={{ display: 'flex', gap: 8 }}>
                 <select className="mb-inp" value={newU.position} onChange={(e) => setNewU({ ...newU, position: e.target.value })} aria-label="役職">{POSITIONS.map((p) => <option key={p}>{p}</option>)}</select>
-                <select className="mb-inp" value={newU.grade} onChange={(e) => setNewU({ ...newU, grade: e.target.value })} aria-label="等級">{GRADES.map((g) => <option key={g}>{g}</option>)}</select>
+                {newU.position === OTHER_DIV
+                  ? <select className="mb-inp" value="" disabled aria-label="等級"><option value="">等級なし</option></select>
+                  : <select className="mb-inp" value={newU.grade} onChange={(e) => setNewU({ ...newU, grade: e.target.value })} aria-label="等級">{GRADES.map((g) => <option key={g}>{g}</option>)}</select>}
               </div>
               <button className="mb-btn g" onClick={addMember}>追加する</button>
             </div>
