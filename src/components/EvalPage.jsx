@@ -29,6 +29,28 @@ export const Rank = ({ v, big, label }) => {
 // 達成率の色：100%以上は緑、80%以上はオレンジ、80%未満は赤
 const rateColor = (v) => { const n = parseFloat(String(v).replace('%', '')); if (Number.isNaN(n)) return null; return n >= 100 ? 'ok' : n >= 80 ? 'mid' : 'ng'; };
 
+// ===== 稼働開始日 =====
+// KPI（fp_kpi）で、この人が初めてメンバーに入った日。今日より後の日（まだ稼働していない日）は数えない。一度も入っていなければ ''
+const todayYmd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export function firstKpiDate(kpiData, personKey) {
+  const today = todayYmd();
+  let first = '';
+  Object.values(kpiData || {}).forEach((k) => ((k && k.dates) || []).forEach((dt) => {
+    if (!dt || dt > today) return;
+    const raw = (k.dateMembers && k.dateMembers[dt]) || [];
+    const ms = Array.isArray(raw) ? raw : Object.values(raw);
+    if ((!first || dt < first) && ms.some((m) => m && normName(m.member) === personKey)) first = dt;
+  }));
+  return first;
+}
+// 表示用（例：2026/4/12）。KPIに入った日がない人は、今までの値（スプレッドシート・手入力）を出す
+export const startLabel = (kpiData, personKey, fallback) => {
+  const d = firstKpiDate(kpiData, personKey);
+  if (!d) return fallback || '';
+  const [y, m, dd] = d.split('-').map(Number);
+  return `${y}/${m}/${dd}`;
+};
+
 // 個人の目標（例：クローズを秀に／達成条件：個人ディレクター達成率75%）。本人と管理者がこの画面で書き込める
 // 保存先：eval_goals/{名前のキー} = [{ item, rank, cond }]（書き込みがなければスプレッドシートの内容を出す）
 const GOAL_ITEMS = ['キャッチ', 'クローズ', 'ディレクション'];
@@ -372,7 +394,7 @@ export default function EvalPage({ isAdmin, onBack, user, embedded }) {
           </div>
 
           {/* ---- 評価作成（管理者だけ）：1人を選んで、今のステータスを見ながら次の評価をつける ---- */}
-          {curTab === 'create' && isAdmin && <EvalCreate list={people.filter(visible)} user={user} standard={book.standard} />}
+          {curTab === 'create' && isAdmin && <EvalCreate list={people.filter(visible).map((p) => ({ ...p, start: startLabel(kpiData, p.key, p.info && p.info.start) }))} user={user} standard={book.standard} />}
 
           {/* ---- 項目編集（管理者だけ）：スキル評価の項目を、全員分まとめて追加・名前の変更・削除 ---- */}
           {curTab === 'items' && isAdmin && <EvalItems persons={book.persons} user={user} />}
@@ -419,7 +441,12 @@ export default function EvalPage({ isAdmin, onBack, user, embedded }) {
                             {isAdmin && appMode && <button className="ev-btn p" onClick={() => setEditing(p.key)}>編集する</button>}
                           </div>
                         )}
-                        {p.info && (p.info.kana || p.info.start) && <div className="ev-sub" style={{ marginBottom: 6 }}>{[p.info.kana, p.info.start && `稼働開始 ${p.info.start}`].filter(Boolean).join('・')}</div>}
+                        {(() => {
+                          // 稼働開始日：KPIで初めて入った日（KPIに入った日がない人は、スプレッドシート・手入力の値）
+                          const st = startLabel(kpiData, p.key, p.info && p.info.start);
+                          const kana = p.info && p.info.kana;
+                          return (kana || st) ? <div className="ev-sub" style={{ marginBottom: 6 }}>{[kana, st && `稼働開始 ${st}`].filter(Boolean).join('・')}</div> : null;
+                        })()}
                         {p.person && <GoalEditor key={p.key} person={p.person} saved={(goals || {})[p.key]} canEdit={!isAdmin && !!user && normName(user.name) === p.key} />}
                         {p.person && appMode ? (
                           <WorkList person={p.person} isAdmin={isAdmin} kpiData={kpiData} userName={user && user.name} legacy={p.reviews} />

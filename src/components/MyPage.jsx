@@ -6,7 +6,7 @@ import { useFrames } from '../nippou/lib/frames.js';
 import { getSavedResult, resultFromFrames, kpiMembers, storeMatch } from '../nippou/lib/kpiLink.js';
 import { normName } from '../evalSheets.js';
 import { normPerson, WorkList, SelfTable, TOTAL_LABELS } from './EvalEditors.jsx';
-import { GoalEditor, Rank } from './EvalPage.jsx';
+import { GoalEditor, Rank, startLabel } from './EvalPage.jsx';
 import { DeltaTag, deltaRowClass, autoTotals, PointText, NextText, ScoreGuide, groupedMap } from '../evalScore.jsx';
 import { keepPlace } from '../keepPlace.js';
 
@@ -32,6 +32,8 @@ export default function MyPage({ user, onBack, onGoKpi }) {
 
   const me = useMemo(() => Object.values(fpUsers || {}).find((u) => u && normName(u.name) === key) || {}, [fpUsers, key]);
   const person = evalPersons && evalPersons[key] ? normPerson({ ...evalPersons[key], key }) : null;
+  // 稼働開始日：KPIで初めて入った日（KPIに入った日がなければ、評価一覧の値）
+  const start = startLabel(kpiData, key, person && person.info.start);
   const registered = useMemo(() => new Set(Object.values(fpUsers || {}).map((u) => u && u.name).filter(Boolean)), [fpUsers]);
 
   // ---- 稼働の記録（KPI × メンバーの実績 × 日報のFP獲得）----
@@ -107,7 +109,7 @@ export default function MyPage({ user, onBack, onGoKpi }) {
               {me.grade && <span className="mp-bd gr">等級{me.grade}</span>}
             </div>
             <small>オレタブの担当者ID {me.oretabId || '未登録（管理者に登録を依頼してください）'}</small>
-            {person && person.info.start && <small>稼働開始 {person.info.start}</small>}
+            {start && <small>稼働開始 {start}</small>}
           </div>
         </div>
 

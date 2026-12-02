@@ -191,7 +191,7 @@ export default function EvalCreate({ list, user, standard }) {
         <div className="ec-col ec-sticky">
           <div className="ec-card"><h3>基本情報<i /></h3>
             <b className="ec-name">{info.name || cur.name}</b>
-            <div className="ec-small">{[u.position || info.role, u.grade && `等級${u.grade}`, info.start && `稼働開始 ${info.start}`].filter(Boolean).join('・')}</div>
+            <div className="ec-small">{[u.position || info.role, u.grade && `等級${u.grade}`, (cur.start || info.start) && `稼働開始 ${cur.start || info.start}`].filter(Boolean).join('・')}</div>
           </div>
           <div className="ec-card"><h3>実績（直近3か月）<i /></h3>
             <table className="ec-kt"><thead><tr><th>月</th><th>獲得</th><th>目標</th><th>達成率</th><th>稼働</th></tr></thead>
