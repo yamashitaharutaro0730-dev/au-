@@ -7,7 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import Layout from '../components/Layout';
 import { useFrames, md } from '../lib/frames';
-import { findKpis, kpiMembers, resultKey, getSavedResult, isOther, canWriteDay, kpiDirectors, dayEditors } from '../lib/kpiLink';
+import { findKpis, kpiMembers, resultKey, getSavedResult, isOther } from '../lib/kpiLink';
 
 const ROLES = ['ディレクター', 'クローザー', 'キャッチャー'];
 
@@ -18,7 +18,7 @@ export default function MemberResults() {
   const { id } = useParams();
   const [sp] = useSearchParams();
   const navigate = useNavigate();
-  const { user, isAdmin } = useAuth();
+  const { user, canEditReport } = useAuth();
   const showToast = useToast();
   const { frames, loading } = useFrames();
   const { data: kpiData } = useFirebaseList('fp_kpi');
@@ -94,7 +94,7 @@ export default function MemberResults() {
   };
 
   const label = (m) => (isOther(m.member, registered) ? '他社' : m.member);
-  const writable = canWriteDay(kpiData, f.store, d, user?.name, isAdmin, dayEditors(f, f.days.find((x) => x.date === d)));
+  const writable = canEditReport(f);
   return (
     <Layout title="メンバーの実績記入" footer={<>
       <button className="btn btn-gray" onClick={() => navigate(`/frames/${f.id}?date=${d}`, { replace: true })}>あとで入力</button>
@@ -123,7 +123,7 @@ export default function MemberResults() {
         </div>
         {diff && <div className="np-warn" style={{ marginBottom: 10 }}>メンバーの実績の合計（{fpTotal}件）と、日報のFP獲得（総販）（{fpReport}件）が合っていません。入力をもう一度確認してください。</div>}
 
-        {!writable && <div className="np-warn" style={{ marginBottom: 10 }}>{md(d)}のディレクターは {kpiDirectors(kpiData, f.store, d).join('・')} さんです。実績はディレクターだけが記入できます。</div>}
+        {!writable && <div className="np-warn" style={{ marginBottom: 10 }}>閲覧のみのアカウントのため、実績は記入できません。</div>}
         <fieldset className="np-fs" disabled={!writable}>
         <div className="np-box">
           {kpi ? members.map((m, mi) => (

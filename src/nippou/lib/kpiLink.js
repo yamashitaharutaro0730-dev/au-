@@ -50,14 +50,9 @@ export function kpiDirectors(kpiData, store, date) {
   findKpis(kpiData, store, date).forEach(([, k]) => kpiMembers(k, date).forEach((m) => { if (m.role === 'ディレクター' && m.member) names.push(m.member); }));
   return [...new Set(names)];
 }
-// 日報を書けるか：管理者、KPIが無い日、その日のディレクターに割り当てられている人、またはその日の「編集権限」に追加された人
-// editors：その日に追加された人の名前（日ごと）
-export const canWriteDay = (kpiData, store, date, userName, isAdmin, editors) => {
-  if (isAdmin) return true;
-  if (userName && editorsOf({ editors }).some((n) => nn(n) === nn(userName))) return true;
-  const ds = kpiDirectors(kpiData, store, date);
-  return !ds.length || ds.includes(userName);
-};
+// 日報を書けるか：誰でも書ける（ログインしていれば、KPIのディレクターでなくても可）
+// 引数は以前の呼び出し方に合わせて残している
+export const canWriteDay = (kpiData, store, date, userName, isAdmin) => !!isAdmin || !!userName;
 
 // 「編集権限」に追加された人の名前の一覧。日（day）にも、以前の形の日報枠（frame）にも使える
 // （保存の形が配列でもオブジェクトでも扱えるように）
