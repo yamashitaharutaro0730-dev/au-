@@ -10,6 +10,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { pushNotice } from '../../notices.jsx';
 import MonthPicker from '../components/MonthPicker';
+import { useDbCollection } from '../../useFirebase.js';
+import { normName } from '../../evalSheets.js';
 
 // 販路の一覧は lib/frames の CHANNELS を使う
 const POSITIONS = ['責任者','MQ','SAM','IN','NV'];
@@ -93,6 +95,15 @@ function getRoleOrder(grade) {
   if (grade === 'S' || grade === 'A') return ['ディレクター','クローザー','キャッチャー'];
   if (grade === 'B') return ['クローザー','ディレクター','キャッチャー'];
   return ['キャッチャー','クローザー','ディレクター'];
+}
+// 評価一覧（個人別）の「現役職」を KPI の役職に読み替える
+// ディレクター・準ディレクター → ディレクター／クローザー・準クローザー → クローザー／キャッチャー → キャッチャー
+function kpiRoleFromEval(role) {
+  const r = String(role || '');
+  if (/ディレク/.test(r)) return 'ディレクター';
+  if (/クロ/.test(r)) return 'クローザー';
+  if (/キャッチ/.test(r)) return 'キャッチャー';
+  return '';
 }
 
 // au navi の管理画面の「日報管理」に入る中身（日報管理・KPI・ユーザー管理）
@@ -190,6 +201,8 @@ function AdminKpiTab() {
   const navigate = useNavigate();
   const { data: kpiData } = useFirebaseList('fp_kpi');
   const { data: fpUsers } = useFirebaseList('fp_users');
+  // 評価一覧の個人別データ（用語集側のFirebaseの eval_data/persons）。役職の自動選択に使う
+  const [evalPersons] = useDbCollection('eval_data/persons');
   const showToast = useToast();
   const isMobile = useIsMobile();
   const [pickerVal, setPickerVal] = useState(null);
@@ -316,9 +329,17 @@ function AdminKpiTab() {
       return { ...prev, dateMembers: dm };
     });
   }
+  // 役職の候補（先頭が自動で選ばれる役職）。評価一覧の個人別で現役職が入っていればそれを優先し、
+  // 入っていない人は今までどおり等級から決める。候補は常に3つとも出すので、KPI設定画面で変更もできる
   function getRoleOpts(memberName) {
+    const all = ['ディレクター', 'クローザー', 'キャッチャー'];
+    const key = normName(memberName);
+    const ep = evalPersons || {};
+    const p = ep[key] || Object.values(ep).find(x => x && x.info && normName(x.info.name) === key);
+    const evalRole = kpiRoleFromEval(p && p.info && p.info.role);
+    if (evalRole) return [evalRole, ...all.filter(r => r !== evalRole)];
     const u = userList.find(u => u.name === memberName);
-    return u ? getRoleOrder(u.grade) : ['ディレクター', 'クローザー', 'キャッチャー'];
+    return u ? getRoleOrder(u.grade) : all;
   }
 
   // キャッチャー除外の合計計算（全日程合算）
@@ -612,8 +633,7 @@ function AdminKpiTab() {
                             <select className="inp" value={m.member || ''}
                               onChange={e => {
                                 const name = e.target.value;
-                                const u = userList.find(u => u.name === name);
-                                const newRole = u ? getRoleOrder(u.grade)[0] : 'クローザー';
+                                const newRole = name && name !== '他社' ? getRoleOpts(name)[0] : 'クローザー';
                                 updateMember(dt, mi, { member: name, role: newRole });
                               }}>
                               <option value="">メンバーを選択</option>
@@ -870,8 +890,7 @@ function MobileKpiWizard({ editing, setEditing, wizardStep, setWizardStep, userL
                       <select className="inp" style={{ flex: 1, marginRight: 8 }} value={m.member || ''}
                         onChange={e => {
                           const name = e.target.value;
-                          const u = userList.find(u => u.name === name);
-                          updateMember(curDate, mi, { member: name, role: u ? getRoleOpts(name)[0] : 'クローザー' });
+                          updateMember(curDate, mi, { member: name, role: name && name !== '他社' ? getRoleOpts(name)[0] : 'クローザー' });
                         }}>
                         <option value="">メンバーを選択</option>
                         {userList.map(u => <option key={u.name} value={u.name}>{u.name}</option>)}
