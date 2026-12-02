@@ -663,6 +663,31 @@ html,body{overscroll-behavior:none;}
 .au-login-msg{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:.8rem;font-weight:700;line-height:1.5;}
 .au-login-msg.ok{background:#ecfdf5;color:#047857;}
 .au-login-msg.ng{background:#fee2e2;color:#b91c1c;}
+/* ログイン：承認待ち */
+.au-wait{display:flex;flex-direction:column;gap:14px;max-width:460px;width:100%;margin:0 auto;}
+.au-wait-head,.au-wait-done{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:22px 0 4px;}
+.au-wait-done{padding-top:90px;}
+.au-wait-icon{width:72px;height:72px;border-radius:50%;background:var(--pl);border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;}
+.au-wait-icon.ok{background:#d1fae5;border-color:#a7f3d0;}
+.au-wait-title{font-size:1.3rem;font-weight:900;margin-top:4px;}
+.au-wait-sub{font-size:.82rem;line-height:1.7;color:#7a5543;}
+.au-wait-card{display:flex;flex-direction:column;gap:12px;margin-bottom:0;}
+.au-wait-row{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:.86rem;}
+.au-wait-row>span:first-child{color:#7a5543;}
+.au-wait-pill{font-size:.74rem;font-weight:800;color:#92400e;background:#fef3c7;border-radius:20px;padding:3px 10px;}
+.au-wait-live{display:flex;align-items:center;gap:10px;background:var(--pl);border-radius:10px;padding:10px 12px;font-size:.76rem;font-weight:700;color:#a33f00;}
+.au-wait-dot{position:relative;width:10px;height:10px;flex-shrink:0;}
+.au-wait-dot i{position:absolute;inset:0;border-radius:50%;background:var(--primary);}
+.au-wait-dot i:first-child{animation:auWaitPulse 1.6s ease-out infinite;}
+@keyframes auWaitPulse{0%{transform:scale(.8);opacity:1}100%{transform:scale(2.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.au-wait-dot i:first-child{animation:none;}}
+/* メンバー管理：ログインできる端末 */
+.mb-devs{display:flex;flex-direction:column;gap:8px;}
+.mb-dev{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1.5px solid var(--border);border-radius:10px;padding:8px 10px;background:#fff;}
+.mb-dev.pend{border-color:#fcd34d;background:#fffbeb;}
+.mb-dev-main{flex:1;min-width:150px;font-size:.82rem;}
+.mb-dev-main b{display:block;}
+.mb-dev .mb-btn{min-height:36px;}
 
 /* ===== ホーム（案C：検索＋タイル、右から開くメニュー） ===== */
 .hm2{display:flex;flex-direction:column;align-items:center;gap:18px;padding:22px 14px 32px;}

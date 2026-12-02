@@ -25,6 +25,7 @@ const NippouApp = lazy(() => import('./nippou/NippouApp.jsx'));
 import Home from './components/Home.jsx';
 import Glossary from './components/Glossary.jsx';
 import Login from './components/Login.jsx';
+import { deviceOk } from './loginDevice.js';
 import TestHome from './components/TestHome.jsx';
 import EvalPage from './components/EvalPage.jsx';
 import MyPage from './components/MyPage.jsx';
@@ -105,6 +106,8 @@ export default function App() {
         setMyPos(u.position || '');
         if (u.permission === 'disabled') return handleLogout('このアカウントはログインが禁止されたため、ログアウトしました');
         if (u.permission === 'pending') return handleLogout('利用申請の承認待ちに戻されたため、ログアウトしました');
+        // 端末ごとの承認（新しいログイン方式で入った人だけ）：この端末の許可が取り消されたらログアウト
+        if (testUser.deviceId && !deviceOk(u, testUser.deviceId)) return handleLogout('この端末のログイン許可が取り消されたため、ログアウトしました');
         if (u.permission && u.permission !== testUser.permission) {
           const next = { ...testUser, permission: u.permission };
           localStorage.setItem('autest_user', JSON.stringify(next));

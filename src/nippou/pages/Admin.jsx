@@ -1016,7 +1016,6 @@ function UserCard({ id, u, idx, isOpen, onToggle, approve, saveUser, deleteUser,
                 <button className="btn btn-outline" style={{ fontSize: '.8rem', padding: '7px 10px' }} onClick={() => saveUser(id, { permission: 'edit' })}>編集可に</button>
                 <button className="btn btn-gray" style={{ fontSize: '.8rem', padding: '7px 10px' }} onClick={() => saveUser(id, { permission: 'readonly' })}>閲覧のみに</button>
                 <button className="btn" style={{ background: '#fee2e2', color: '#dc2626', fontSize: '.8rem', padding: '7px 10px' }} onClick={() => saveUser(id, { permission: 'disabled' })}>ログイン不可</button>
-                <button className="btn btn-gray" style={{ fontSize: '.8rem', padding: '7px 10px' }} onClick={() => saveUser(id, { pwHash: null })}>{u.pwHash ? 'パスワードを初期化' : '初期パスワードのまま'}</button>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button className="btn btn-p" style={{ flex: 1, fontSize: '.84rem' }}

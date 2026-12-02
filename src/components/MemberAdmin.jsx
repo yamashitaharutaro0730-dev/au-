@@ -8,10 +8,11 @@ import { normName, buildPeople, progressOf } from '../testStats.js';
 import { ProgressDonut } from './TestHome.jsx';
 import { keepPlace } from '../keepPlace.js';
 import { RANK_COLORS } from '../utils.js';
+import { pendingDevices, fmtDt } from '../loginDevice.js';
 
 // ===== メンバー管理（用語集と日報のユーザーをまとめて管理）=====
 // 1人＝名前（スペース・全角半角の違いは無視）でまとめる
-//   日報側：fp_users（ログインの名簿。権限・役職・等級・パスワード）
+//   日報側：fp_users（ログインの名簿。権限・役職・等級・ログインできる端末）
 //   用語集側：user_profiles（テスト結果の記録用。役職・クローザーランク）
 // 既存の重複は、この画面を初めて開いたときに「最新のもの」に自動で統合する（1回だけ）
 const POSITIONS = ['責任者', 'MQ', 'SAM', 'IN', 'NV'];
@@ -35,6 +36,8 @@ function planMerge(fpUsers, profiles) {
     const pick = (k) => keep[k] || (olds.find((u) => u[k]) || {})[k];
     if (keep.permission === 'pending' && approved) npUp[`fp_users/${keepId}/permission`] = approved.permission;
     ['position', 'grade', 'email'].forEach((k) => { if (!keep[k] && pick(k)) npUp[`fp_users/${keepId}/${k}`] = pick(k); });
+    // ログインできる端末も引き継ぐ（同じ端末があれば、残す方を優先）
+    g.slice(1).forEach(([, u]) => Object.entries(u.devices || {}).forEach(([did, d]) => { if (!(keep.devices || {})[did]) npUp[`fp_users/${keepId}/devices/${did}`] = d; }));
     // パスワードは「元のID:パスワード」で作っているので、引き継ぐときは元のID（pwSalt）も一緒に
     if (!keep.pwHash) { const src = g.slice(1).find(([, u]) => u.pwHash); if (src) { npUp[`fp_users/${keepId}/pwHash`] = src[1].pwHash; npUp[`fp_users/${keepId}/pwSalt`] = src[1].pwSalt || src[0]; } }
     g.slice(1).forEach(([id]) => { npUp[`fp_users/${id}`] = null; });
@@ -92,15 +95,15 @@ export default function MemberAdmin({ profiles, results, terms }) {
       m.prof.sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
       const u = m.fp[0] ? m.fp[0][1] : null;
       const p = m.prof[0] ? m.prof[0][1] : null;
-      return { ...m, u, uid: m.fp[0] && m.fp[0][0], p, pid: m.prof[0] && m.prof[0][0], perm: u ? u.permission || 'edit' : 'none', dup: m.fp.length > 1 };
-    }).sort((a, b) => (a.perm === 'pending' ? -1 : 0) - (b.perm === 'pending' ? -1 : 0) || a.name.localeCompare(b.name, 'ja'));
+      return { ...m, u, uid: m.fp[0] && m.fp[0][0], p, pid: m.prof[0] && m.prof[0][0], perm: u ? u.permission || 'edit' : 'none', dup: m.fp.length > 1, pendDevs: pendingDevices(u) };
+    }).sort((a, b) => (a.perm === 'pending' || a.pendDevs.length ? -1 : 0) - (b.perm === 'pending' || b.pendDevs.length ? -1 : 0) || a.name.localeCompare(b.name, 'ja'));
   }, [fpUsers, profiles]);
   const pairs = members.filter((m) => m.dup);
   const shown = members.filter((m) => (!q || normName(m.name).includes(normName(q))) && (!filter || m.perm === filter)
     && (!posF || (m.u?.position || '') === posF) && (!gradeF || (m.u?.grade || '') === gradeF));
-  // 役職ごとに並べる：申請中 → 管理者（責任者）→ MQ → SAM → IN → NV → 未設定。同じ役職の中は等級→名前の順
+  // 役職ごとに並べる：申請中（はじめての利用申請・新しい端末）→ 管理者（責任者）→ MQ → SAM → IN → NV → 未設定。同じ役職の中は等級→名前の順
   const GROUPS = [['__pending', '申請中'], ['責任者', '管理者'], ['MQ', 'MQ'], ['SAM', 'SAM'], ['IN', 'IN'], ['NV', 'NV'], ['', '役職未設定']];
-  const groupOf = (m) => (m.perm === 'pending' ? '__pending' : POSITIONS.includes(m.u?.position) ? m.u.position : '');
+  const groupOf = (m) => (m.perm === 'pending' || m.pendDevs.length ? '__pending' : POSITIONS.includes(m.u?.position) ? m.u.position : '');
   const gOrder = (g) => { const i = GRADES.indexOf(g); return i < 0 ? 99 : i; };
   const grouped = GROUPS.map(([k, label]) => ({ k, label, list: shown.filter((m) => groupOf(m) === k)
     .sort((a, b) => gOrder(a.u?.grade) - gOrder(b.u?.grade) || a.name.localeCompare(b.name, 'ja')) })).filter((g) => g.list.length);
@@ -113,6 +116,15 @@ export default function MemberAdmin({ profiles, results, terms }) {
     Object.entries(patch).forEach(([k, v]) => { up[`fp_users/${cur.uid}/${k}`] = v; });
     await update(ref(npDb), up);
     showToast('更新しました');
+  };
+  // 端末の承認・拒否・取り消し（拒否と取り消しは、その端末の記録を消す。本人がもう一度入ると、また承認待ちになる）
+  const approveDevice = (did) => saveFp({ [`devices/${did}/status`]: 'approved', [`devices/${did}/approvedAt`]: Date.now() });
+  const removeDevice = (did, d, msg) => { if (window.confirm(msg)) saveFp({ [`devices/${did}`]: null }); };
+  // はじめての利用申請を承認：本人を名簿に登録して、申請してきた端末も一緒に承認
+  const approveMember = () => {
+    const patch = { permission: 'edit', approvedAt: Date.now() };
+    Object.entries(cur?.u?.devices || {}).forEach(([did, d]) => { if (d && d.status === 'pending') { patch[`devices/${did}/status`] = 'approved'; patch[`devices/${did}/approvedAt`] = Date.now(); } });
+    return saveFp(patch);
   };
   const saveProf = async (patch) => {
     if (!cur) return;
@@ -149,7 +161,7 @@ export default function MemberAdmin({ profiles, results, terms }) {
     if (members.some((m) => m.key === normName(nm))) return showToast('同じ名前のメンバーがすでにいます');
     await set(push(ref(npDb, 'fp_users')), { name: nm, position: newU.position, grade: newU.grade, permission: 'edit', createdAt: Date.now() });
     setNewU({ name: '', position: 'NV', grade: 'R' }); setAdding(false);
-    showToast('名簿に追加しました（初回は初回用パスワードでログインします）');
+    showToast('名簿に追加しました（本人が共通パスワードで入ると、端末の承認依頼が届きます）');
   };
 
   const prog = cur ? progressOf(people[cur.key], terms) : null;
@@ -184,7 +196,7 @@ export default function MemberAdmin({ profiles, results, terms }) {
               <OreIdField key={cur.uid} value={cur.u?.oretabId || ''} others={Object.entries(fpUsers || {}).filter(([id, u]) => id !== cur.uid && u && u.oretabId).map(([, u]) => u)} onSave={(v) => saveFp({ oretabId: v || null })} />
               {cur.perm === 'pending' ? (
                 <div className="mb-btns">
-                  <button className="mb-btn g" onClick={() => saveFp({ permission: 'edit', approvedAt: Date.now() })}>承認して登録</button>
+                  <button className="mb-btn g" onClick={approveMember}>承認して登録</button>
                   <button className="mb-btn ng" onClick={() => saveFp({ permission: 'disabled' })}>拒否</button>
                 </div>
               ) : (
@@ -192,9 +204,9 @@ export default function MemberAdmin({ profiles, results, terms }) {
                   <button className={`mb-btn ${cur.perm === 'edit' ? 'on' : ''}`} onClick={() => saveFp({ permission: 'edit' })}>編集可</button>
                   <button className={`mb-btn ${cur.perm === 'readonly' ? 'on' : ''}`} onClick={() => saveFp({ permission: 'readonly' })}>閲覧のみ</button>
                   <button className={`mb-btn ng ${cur.perm === 'disabled' ? 'on' : ''}`} onClick={() => saveFp({ permission: 'disabled' })}>ログイン不可</button>
-                  <button className="mb-btn" onClick={() => saveFp({ pwHash: null, pwSalt: null })}>{cur.u?.pwHash ? 'パスワードを初期化' : '初期パスワードのまま'}</button>
                 </div>
               )}
+              {cur.perm !== 'pending' && <DeviceList devices={cur.u?.devices} onApprove={approveDevice} onRemove={removeDevice} />}
             </>)}
             <div className="mb-sep" />
             <button className="mb-btn ng" onClick={removeMember}>このメンバーを削除</button>
@@ -261,6 +273,7 @@ export default function MemberAdmin({ profiles, results, terms }) {
                 <span className="mb-badges">
                   {m.u?.position && <span className="mb-bd pos">{m.u.position}</span>}
                   {m.u?.grade && <span className="mb-bd gr">等級{m.u.grade}</span>}
+                  {m.perm !== 'pending' && m.pendDevs.length > 0 && <span className="mb-bd pend">新しい端末の承認待ち</span>}
                   {m.perm === 'none' ? <span className="mb-bd old">名簿に未登録</span> : <span className={`mb-bd ${PERM_CLS[m.perm] || 'ok'}`}>{PERM[m.perm] || PERM.edit}</span>}
                 </span>
               </span>
@@ -278,6 +291,34 @@ export default function MemberAdmin({ profiles, results, terms }) {
         </div>
       </div>
     </div>
+  );
+}
+
+// ---- ログインできる端末（au navi は端末ごとに承認する）----
+function DeviceList({ devices, onApprove, onRemove }) {
+  const list = Object.entries(devices || {}).filter(([, d]) => d)
+    .sort((a, b) => (a[1].status === 'pending' ? -1 : 0) - (b[1].status === 'pending' ? -1 : 0) || (b[1].lastLogin || b[1].requestedAt || 0) - (a[1].lastLogin || a[1].requestedAt || 0));
+  return (
+    <>
+      <div className="mb-lbl">ログインできる端末</div>
+      {!list.length && <div className="mb-note">まだありません（以前のパスワードでログインしたままの端末は、ここには出ません）</div>}
+      <div className="mb-devs">
+        {list.map(([did, d]) => (d.status === 'pending' ? (
+          <div className="mb-dev pend" key={did}>
+            <div className="mb-dev-main"><b>{d.label || '端末'}</b><span className="mb-note">{fmtDt(d.requestedAt)} に申請</span></div>
+            <span className="mb-bd pend">承認待ち</span>
+            <button className="mb-btn g" onClick={() => onApprove(did)}>承認</button>
+            <button className="mb-btn ng" onClick={() => onRemove(did, d, `「${d.label || '端末'}」からのログインを拒否します。よろしいですか？`)}>拒否</button>
+          </div>
+        ) : (
+          <div className="mb-dev" key={did}>
+            <div className="mb-dev-main"><b>{d.label || '端末'}</b><span className="mb-note">最終ログイン {fmtDt(d.lastLogin || d.approvedAt)}</span></div>
+            <span className="mb-bd ok">承認済み</span>
+            <button className="mb-btn" onClick={() => onRemove(did, d, `「${d.label || '端末'}」のログイン許可を取り消します。この端末はすぐにログアウトされます。よろしいですか？`)}>取り消し</button>
+          </div>
+        )))}
+      </div>
+    </>
   );
 }
 
