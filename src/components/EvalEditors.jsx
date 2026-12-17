@@ -439,7 +439,7 @@ export function WorkList({ person, isAdmin, kpiData, userName, legacy }) {
           {!sugs.length && <div className="ev-note">まだ書いていない稼働の週が、KPIに見つかりませんでした。下の「別の週を手で入力して追加」から書いてください</div>}
           {adding.forms.map((f, i) => (
             <div key={'s' + i}>
-              <button className={`ev-sug ${f.on ? 'on' : ''}`} onClick={() => setF('forms', i, 'on', !f.on)}><i />{rangeLabel(sugs[i].date, sugs[i].dateTo)}<b>{sugs[i].store}</b></button>
+              <button className={`ev-sug ${f.on ? 'on' : ''}`} onClick={() => setF('forms', i, 'on', !f.on)}><i />{rangeLabel(f.date, f.dateTo)}<b>{f.store}</b></button>
               {f.on && FormBox({ f, grp: 'forms', i })}
             </div>
           ))}
